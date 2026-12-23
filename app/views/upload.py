@@ -10,6 +10,7 @@ import streamlit as st
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 from common import FEATURES, MAX_GRADE, NEGATIVE, NICE_NAMES, PASS_MARK, PRIMARY, STUDY_LABELS, get_model, show_chart
+from student_view import predicted_students
 from support import MARGIN, is_borderline, suggestions
 
 # Allowed range of each input. Rows outside these ranges are skipped.
@@ -302,3 +303,11 @@ d1.download_button("Download class report", report.encode("utf-8"),
                    file_name="class_report.html", mime="text/html", type="primary")
 d2.download_button("Download all data (CSV)", out.to_csv(index=False).encode("utf-8"),
                    file_name="predictions.csv", mime="text/csv")
+
+# ---------------------------------------------------------------- Study assistant
+st.subheader("Make a study plan")
+labels = [s for s in predicted_students() if not s.endswith("(Predict page)")]
+chosen_student = st.selectbox("Student", labels)
+if st.button("Open study assistant"):
+    st.session_state["study_student"] = chosen_student
+    st.switch_page("views/study.py")
