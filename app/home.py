@@ -69,6 +69,7 @@ pages = [
      st.Page("views/dashboard.py", title="Performance Dashboard"),
     st.Page("views/browse.py", title="Browse students"),
     st.Page("views/compare.py", title="Compare students"),
+    st.Page("views/study.py", title="Study assistant"),
     
 ]
 
