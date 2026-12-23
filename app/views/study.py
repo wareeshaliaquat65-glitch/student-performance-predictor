@@ -65,7 +65,12 @@ st.write("Make a weekly timetable, then ask the AI how to study.")
 grades = ""
 students = predicted_students()
 if students:
-    choice = st.selectbox("Base advice on a predicted student (optional)", ["None"] + list(students))
+    options = ["None"] + list(students)
+    sent = st.session_state.pop("study_student", None)  # picked on the Class upload page
+    if sent in options:
+        st.session_state["study_choice"] = sent
+        st.session_state.pop("advice", None)
+    choice = st.selectbox("Base advice on a predicted student (optional)", options, key="study_choice")
     if choice != "None":
         values = students[choice]
         A = get_model()
