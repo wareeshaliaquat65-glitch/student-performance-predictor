@@ -66,7 +66,6 @@ pages = [
     st.Page(home_page, title="Home", url_path="home", default=True),
     st.Page("views/predict.py", title="Predict"),
     st.Page("views/upload.py", title="Class upload"),
-    st.Page("views/train.py", title="Train on your data"),
     st.Page("views/study.py", title="Study assistant"),
      st.Page("views/dashboard.py", title="Performance Dashboard"),
     st.Page("views/browse.py", title="Browse students"),
