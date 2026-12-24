@@ -132,6 +132,13 @@ st.write(
     "and lists the students predicted to fall below the pass mark."
 )
 
+# Pass mark and display scale. Saved so that the other pages use them too.
+st.session_state.setdefault("pass_input", st.session_state.get("pass_percent", 50))
+st.session_state.setdefault("scale_input", st.session_state.get("school_scale", MAX_GRADE))
+c1, c2 = st.columns(2)
+st.session_state["pass_percent"] = c1.number_input("Pass mark (%)", 1, 99, key="pass_input")
+st.session_state["school_scale"] = c2.number_input("Show grades out of", 10, 1000, key="scale_input")
+
 template = pd.DataFrame({
     "student": ["Student 1", "Student 2", "Student 3"],
     "study_time": [2, 3, 1],
