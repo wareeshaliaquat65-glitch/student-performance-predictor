@@ -1,16 +1,16 @@
 """Simple support rules written by us. They are not learned by the model."""
-from common import PASS_MARK
+from common import pass_mark
 
 MARGIN = 1  # within this many points of the pass mark counts as borderline
 
 
 def is_borderline(pred):
-    return abs(pred - PASS_MARK) <= MARGIN
+    return abs(pred - pass_mark()) <= MARGIN
 
 
 def suggestions(student):
     actions = []
-    if student["grade_2"] < PASS_MARK:
+    if student["grade_2"] < pass_mark():
         actions.append("Extra classes or revision sessions")
     if student["grade_2"] <= student["grade_1"] - 2:
         actions.append("Ask why the grade dropped")

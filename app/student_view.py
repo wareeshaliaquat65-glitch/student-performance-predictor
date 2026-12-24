@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from common import (FEATURES, MAX_GRADE, NEGATIVE, NICE_NAMES, PASS_MARK, PRIMARY,
+from common import (FEATURES, MAX_GRADE, NEGATIVE, NICE_NAMES, pass_mark, show_grade, PRIMARY,
                     STUDY_LABELS, TARGET, get_model, grade_scale, show_chart)
 from support import is_borderline, suggestions
 
@@ -19,7 +19,8 @@ def predicted_students():
     group = st.session_state.get("class_results")
     if group is not None:
         name_col = next((c for c in group.columns
-                         if c.lower() in ("student", "name", "student name", "student_name")), None)
+                         if c.lower() in ("student", "name", "student name", "student_name",
+                                          "id", "student_id", "student id")), None)
         for _, row in group.iterrows():
             label = f"Row {row['Row in file']}"
             if name_col:
@@ -35,8 +36,8 @@ def show_student(values):
     pred = float(np.clip(model.predict(pd.DataFrame([student]))[0], 0, MAX_GRADE))
 
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Predicted final grade", f"{pred:.1f} / {MAX_GRADE}")
-    c2.metric("Status", "Pass" if pred >= PASS_MARK else "At risk")
+    c1.metric("Predicted final grade", f"{show_grade(pred)}")
+    c2.metric("Status", "Pass" if pred >= pass_mark() else "At risk")
     c3.metric("Compared with dataset average", f"{pred - data[TARGET].mean():+.1f} points")
     c4.metric("Scored below this prediction", f"{(data[TARGET] < pred).mean():.0%}")
     st.markdown(grade_scale(pred), unsafe_allow_html=True)
@@ -80,7 +81,7 @@ def show_student(values):
         show_chart(bars, 300)
 
     st.subheader("Student compared with others")
-    passed = data[data[TARGET] >= PASS_MARK]
+    passed = data[data[TARGET] >= pass_mark()]
     table = pd.DataFrame({
         "This student": student,
         "Dataset average": data[FEATURES].mean(),
@@ -90,6 +91,6 @@ def show_student(values):
     st.caption(f"Study time is a band: {', '.join(f'{k} = {v.lower()}' for k, v in STUDY_LABELS.items())}. "
                "Higher education: 1 = yes, 0 = no.")
 
-    if pred < PASS_MARK or is_borderline(pred):
+    if pred < pass_mark() or is_borderline(pred):
         st.subheader("Suggested support")
         st.markdown("\n".join(f"- {a}" for a in suggestions(student)))

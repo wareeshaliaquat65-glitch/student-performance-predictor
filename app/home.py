@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 st.set_page_config(page_title="Student Performance Predictor", layout="wide")
 
-from common import PASS_MARK, TARGET, get_model, grade_scale, inject_css  # noqa: E402
+from common import DEFAULT_PASS_PERCENT, TARGET, pass_mark, get_model, grade_scale, inject_css  # noqa: E402
 
 inject_css()
 
@@ -28,7 +28,7 @@ def home_page():
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Students", len(df))
     c2.metric("Average final grade", f"{df[TARGET].mean():.1f}")
-    c3.metric("Pass rate", f"{(df[TARGET] >= PASS_MARK).mean() * 100:.0f}%")
+    c3.metric("Pass rate", f"{(df[TARGET] >= pass_mark()).mean() * 100:.0f}%")
     c4.metric("Model R²", f"{metrics['R2']:.2f}")
 
     st.subheader("What you can do here")
@@ -73,7 +73,15 @@ pages = [
     
 ]
 
-if "custom_model" in st.session_state:
-    st.sidebar.info("Using your school's model")
+page = st.navigation(pages)
 
-st.navigation(pages).run()
+# Keep the settings when the user moves between pages
+st.session_state["pass_percent"] = st.session_state.get("pass_percent", DEFAULT_PASS_PERCENT)
+st.session_state["school_scale"] = st.session_state.get("school_scale", 20)
+
+# Settings used by every page
+with st.sidebar:
+    st.number_input("Pass mark (%)", 1, 99, key="pass_percent")
+    st.number_input("Show grades out of", 10, 1000, key="school_scale")
+
+page.run()

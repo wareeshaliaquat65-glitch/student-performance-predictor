@@ -24,11 +24,29 @@ NICE_NAMES = {
 }
 STUDY_LABELS = {1: "Under 2 hours", 2: "2 to 5 hours", 3: "5 to 10 hours", 4: "Over 10 hours"}
 
-PASS_MARK = 10
+DEFAULT_PASS_PERCENT = 50
 MAX_GRADE = 20
 
 PRIMARY = "#4338CA"
 NEGATIVE = "#E0486B"
+
+
+def pass_mark():
+    """The pass mark on the model's 0 to 20 scale, from the sidebar setting."""
+    return round(st.session_state.get("pass_percent", DEFAULT_PASS_PERCENT) * MAX_GRADE / 100, 2)
+
+
+def school_scale():
+    """Total marks the school wants results shown out of."""
+    return st.session_state.get("school_scale", MAX_GRADE)
+
+
+def show_grade(grade):
+    text = f"{grade:.1f} / {MAX_GRADE}"
+    total = school_scale()
+    if total != MAX_GRADE:
+        text += f" ({grade * total / MAX_GRADE:.1f} / {total})"
+    return text
 
 
 def inject_css():
@@ -66,8 +84,8 @@ def inject_css():
         .scale span {flex: 1; height: 16px; border-radius: 4px; background: #E3E3F1;}
         .scale span.pass {background: #14927A;}
         .scale span.risk {background: #E0486B;}
-        .hero .scale span {background: #4F46E5;}
-        .hero .scale span:nth-child(n+11) {background: #FFC94A;}
+        .hero .scale span.low {background: #4F46E5;}
+        .hero .scale span.high {background: #FFC94A;}
         .scale-labels {display: flex; justify-content: space-between; font-size: 0.85rem; color: #6B6B8A;}
         .hero .scale-labels {color: #D6D4FF;}
         .grade {font-family: 'Bricolage Grotesque', sans-serif; font-size: 4.5rem; font-weight: 700; line-height: 1.1;}
@@ -79,15 +97,16 @@ def inject_css():
 
 def grade_scale(grade=None):
     """A 20-block strip. With a grade, the blocks up to it are filled."""
-    css = ""
-    if grade is not None:
-        css = "pass" if grade >= PASS_MARK else "risk"
-    blocks = "".join(
-        f'<span class="{css if grade is not None and i < int(grade + 0.5) else ""}"></span>'
-        for i in range(MAX_GRADE)
-    )
+    mark = pass_mark()
+    blocks = ""
+    for i in range(MAX_GRADE):
+        if grade is None:
+            css = "low" if i < mark else "high"
+        else:
+            css = ("pass" if grade >= mark else "risk") if i < int(grade + 0.5) else ""
+        blocks += f'<span class="{css}"></span>'
     return (f'<div class="scale">{blocks}</div><div class="scale-labels">'
-            f'<span>0</span><span>Pass mark {PASS_MARK}</span><span>{MAX_GRADE}</span></div>')
+            f'<span>0</span><span>Pass mark {mark:g}</span><span>{MAX_GRADE}</span></div>')
 
 
 def show_chart(chart, height=300):
@@ -95,8 +114,13 @@ def show_chart(chart, height=300):
     st.altair_chart(chart, width="stretch")
 
 
-def train(df):
-    """Train on 80% of the rows and measure accuracy on the other 20%."""
+@st.cache_resource
+def _train_model():
+    df = pd.read_csv(DATA_PATH)
+
+    # Turn the yes/no column into 1/0 so the model can use it
+    df["higher_education"] = (df["higher"] == "yes").astype(int)
+
     df = df[FEATURES + [TARGET]].dropna()
 
     X, y = df[FEATURES], df[TARGET]
@@ -105,7 +129,7 @@ def train(df):
     )
 
     model = LinearRegression().fit(X_train, y_train)
-    y_pred = np.clip(model.predict(X_test), 0, MAX_GRADE)
+    y_pred = model.predict(X_test)
 
     metrics = {
         "MAE": mean_absolute_error(y_test, y_pred),
@@ -130,17 +154,7 @@ def train(df):
     }
 
 
-@st.cache_resource
-def _train_model():
-    df = pd.read_csv(DATA_PATH)
-
-    # Turn the yes/no column into 1/0 so the model can use it
-    df["higher_education"] = (df["higher"] == "yes").astype(int)
-
-    return train(df)
-
-
-def get_default_model():
+def get_model():
     try:
         return _train_model()
     except FileNotFoundError:
@@ -149,8 +163,3 @@ def get_default_model():
     except Exception as e:
         st.error(f"Unable to load the model: {e}")
         st.stop()
-
-
-def get_model():
-    """The school's own model if one is in use, otherwise the built-in one."""
-    return st.session_state.get("custom_model") or get_default_model()
