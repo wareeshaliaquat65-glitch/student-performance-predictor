@@ -95,13 +95,8 @@ def show_chart(chart, height=300):
     st.altair_chart(chart, width="stretch")
 
 
-@st.cache_resource
-def _train_model():
-    df = pd.read_csv(DATA_PATH)
-
-    # Turn the yes/no column into 1/0 so the model can use it
-    df["higher_education"] = (df["higher"] == "yes").astype(int)
-
+def train(df):
+    """Train on 80% of the rows and measure accuracy on the other 20%."""
     df = df[FEATURES + [TARGET]].dropna()
 
     X, y = df[FEATURES], df[TARGET]
@@ -110,7 +105,7 @@ def _train_model():
     )
 
     model = LinearRegression().fit(X_train, y_train)
-    y_pred = model.predict(X_test)
+    y_pred = np.clip(model.predict(X_test), 0, MAX_GRADE)
 
     metrics = {
         "MAE": mean_absolute_error(y_test, y_pred),
@@ -135,7 +130,17 @@ def _train_model():
     }
 
 
-def get_model():
+@st.cache_resource
+def _train_model():
+    df = pd.read_csv(DATA_PATH)
+
+    # Turn the yes/no column into 1/0 so the model can use it
+    df["higher_education"] = (df["higher"] == "yes").astype(int)
+
+    return train(df)
+
+
+def get_default_model():
     try:
         return _train_model()
     except FileNotFoundError:
@@ -144,3 +149,8 @@ def get_model():
     except Exception as e:
         st.error(f"Unable to load the model: {e}")
         st.stop()
+
+
+def get_model():
+    """The school's own model if one is in use, otherwise the built-in one."""
+    return st.session_state.get("custom_model") or get_default_model()
