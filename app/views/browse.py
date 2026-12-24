@@ -4,11 +4,11 @@ import streamlit as st
 from sklearn.model_selection import train_test_split
 
 from common import (FEATURES, MAX_GRADE, NICE_NAMES, PASS_MARK, STUDY_LABELS, TARGET,
-                    DATA_PATH, get_model, grade_scale)
+                    DATA_PATH, get_default_model, grade_scale)
 
 SUBJECTS = {"math": "Mathematics", "portuguese": "Portuguese"}
 
-A = get_model()
+A = get_default_model()  # this page shows the built-in dataset
 model = A["model"]
 
 df = pd.read_csv(DATA_PATH)
