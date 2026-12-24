@@ -9,7 +9,7 @@ import pandas as pd
 import streamlit as st
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
-from common import FEATURES, MAX_GRADE, NEGATIVE, NICE_NAMES, PASS_MARK, PRIMARY, STUDY_LABELS, get_model, show_chart
+from common import FEATURES, MAX_GRADE, NEGATIVE, NICE_NAMES, pass_mark, school_scale, show_grade, PRIMARY, STUDY_LABELS, get_model, show_chart
 from student_view import predicted_students
 from support import MARGIN, is_borderline, suggestions
 
@@ -27,7 +27,8 @@ LIMITS = {
 GUESSES = {
     "study_time": ["studytime", "studyhours", "hoursstudied", "weeklystudyhours",
                    "studyhoursperday", "dailystudyhours", "hoursperday"],
-    "absences": ["absences", "absence", "classesmissed", "daysabsent"],
+    "absences": ["absences", "absence", "classesmissed", "daysabsent",
+                 "attendance", "attendancepercentage", "attendancepercent"],
     "failures": ["failures", "pastfailures", "previousfailures"],
     "higher_education": ["highereducation", "higher", "wantshighereducation"],
     "grade_1": ["grade1", "g1", "firstperiodgrade", "midterm1"],
@@ -84,6 +85,18 @@ def match_columns(raw, file_key):
         if top > total:
             box.error(f"Your file has a mark of {top:g}, which is above this total.")
         data[name] = marks * MAX_GRADE / total
+
+    # Absences: a count, or worked out from attendance percentage
+    kinds = ["Number of absences", "Attendance percentage"]
+    column = str(chosen["absences"]).lower()
+    kind = st.radio("My absence column is", kinds, index=1 if "attend" in column or "%" in column else 0,
+                    horizontal=True, key=f"{file_key}_attend_{chosen['absences']}")
+    if kind == kinds[1]:
+        total_classes = st.number_input("Total number of classes held", 1, 500, 100,
+                                        key=f"{file_key}_classes")
+        percent = pd.to_numeric(data["absences"].astype(str).str.rstrip("% "), errors="coerce")
+        percent = percent.where(percent.between(0, 100))
+        data["absences"] = ((100 - percent) * total_classes / 100).round()
 
     # Study time: the model uses four weekly bands
     formats = ["Bands 1 to 4", "Hours per day", "Hours per week"]
@@ -191,7 +204,7 @@ pred = np.clip(model.predict(data[FEATURES]), 0, MAX_GRADE)
 
 out = data.copy()
 out["Predicted final grade"] = pred.round(1)
-out["Status"] = np.where(pred >= PASS_MARK, "Pass", "At risk")
+out["Status"] = np.where(pred >= pass_mark(), "Pass", "At risk")
 
 
 
@@ -231,6 +244,13 @@ tail = [c for c in ["higher", "final_score", "Error"] if c in out.columns]
 out = out[id_cols + ["Predicted final grade", "Status", "Borderline", "Main reason",
                      "Suggested support"] + FEATURES + tail]
 
+# Also show the prediction on the school's own total marks
+scaled = []
+if school_scale() != MAX_GRADE:
+    scaled = [f"Predicted out of {school_scale()}"]
+    out.insert(out.columns.get_loc("Predicted final grade") + 1, scaled[0],
+               (out["Predicted final grade"] * school_scale() / MAX_GRADE).round(1))
+
 st.write("")
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Students", len(out))
@@ -247,11 +267,11 @@ with left:
         x=alt.X("Predicted final grade:Q", bin=alt.Bin(maxbins=15), title="Predicted final grade"),
         y=alt.Y("count():Q", title="Number of students"),
     )
-    line = alt.Chart(pd.DataFrame({"x": [PASS_MARK]})).mark_rule(
+    line = alt.Chart(pd.DataFrame({"x": [pass_mark()]})).mark_rule(
         color=NEGATIVE, strokeDash=[6, 4]
     ).encode(x="x:Q")
     show_chart(hist + line, 280)
-    st.caption(f"The dashed line marks the pass mark ({PASS_MARK}).")
+    st.caption(f"The dashed line marks the pass mark ({pass_mark():g}).")
 
 with right:
     st.subheader("Students at risk")
@@ -259,7 +279,7 @@ with right:
     if at_risk.empty:
         st.success("No student is predicted to fall below the pass mark.")
     else:
-        st.dataframe(at_risk[id_cols[:3] + ["Predicted final grade", "Main reason", "Suggested support"]],
+        st.dataframe(at_risk[id_cols[:3] + ["Predicted final grade"] + scaled + ["Main reason", "Suggested support"]],
                      width="stretch", height=280, hide_index=True)
 
 borderline_count = int((out["Borderline"] == "Yes").sum())
@@ -300,7 +320,7 @@ st.caption(f"Showing {len(shown)} of {len(out)} students")
 st.dataframe(shown, width="stretch", height=360, hide_index=True)
 
 # ---------------------------------------------------------------- Report
-columns = id_cols[:3] + ["Predicted final grade", "Status", "Borderline", "Main reason",
+columns = id_cols[:3] + ["Predicted final grade"] + scaled + ["Status", "Borderline", "Main reason",
                          "Suggested support"]
 report_rows = out.sort_values("Predicted final grade")[columns]
 report = f"""<!doctype html><html><head><meta charset="utf-8"><title>Class report</title><style>
@@ -310,7 +330,7 @@ th, td {{border: 1px solid #ccc; padding: 6px 8px; text-align: left;}}
 th {{background: #EEEDFB;}}
 </style></head><body>
 <h1>Class performance report</h1>
-<p><b>Students:</b> {len(out)} &nbsp; <b>Average predicted grade:</b> {out['Predicted final grade'].mean():.1f} / {MAX_GRADE}
+<p><b>Students:</b> {len(out)} &nbsp; <b>Average predicted grade:</b> {show_grade(out['Predicted final grade'].mean())}
 &nbsp; <b>Predicted to pass:</b> {int((out['Status'] == 'Pass').sum())} &nbsp; <b>At risk:</b> {int((out['Status'] == 'At risk').sum())}</p>
 <p>Grades are model estimates, not guaranteed results. The main reason shows what lowers the model's
 prediction most compared with an average student. It is not proof of cause.

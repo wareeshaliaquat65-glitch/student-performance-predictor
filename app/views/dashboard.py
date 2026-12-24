@@ -2,7 +2,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from common import (DATA_PATH, MAX_GRADE, PASS_MARK, PRIMARY, STUDY_LABELS, TARGET, show_chart)
+from common import (DATA_PATH, MAX_GRADE, pass_mark, PRIMARY, STUDY_LABELS, TARGET, show_chart)
 from student_view import predicted_students, show_student
 
 df = pd.read_csv(DATA_PATH)
@@ -34,7 +34,7 @@ if df.empty:
 m1, m2, m3, m4 = st.columns(4)
 m1.metric("Students", len(df))
 m2.metric("Average final grade", f"{df[TARGET].mean():.1f}")
-m3.metric("Pass rate", f"{(df[TARGET] >= PASS_MARK).mean():.0%}")
+m3.metric("Pass rate", f"{(df[TARGET] >= pass_mark()).mean():.0%}")
 m4.metric("Average absences", f"{df['absences'].mean():.1f}")
 
 

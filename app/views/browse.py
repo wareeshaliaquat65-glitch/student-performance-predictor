@@ -3,12 +3,12 @@ import pandas as pd
 import streamlit as st
 from sklearn.model_selection import train_test_split
 
-from common import (FEATURES, MAX_GRADE, NICE_NAMES, PASS_MARK, STUDY_LABELS, TARGET,
-                    DATA_PATH, get_default_model, grade_scale)
+from common import (FEATURES, MAX_GRADE, NICE_NAMES, pass_mark, STUDY_LABELS, TARGET,
+                    DATA_PATH, get_model, grade_scale)
 
 SUBJECTS = {"math": "Mathematics", "portuguese": "Portuguese"}
 
-A = get_default_model()  # this page shows the built-in dataset
+A = get_model()
 model = A["model"]
 
 df = pd.read_csv(DATA_PATH)
@@ -67,7 +67,7 @@ with right.container(key="card_outcome"):
     a.metric("Actual grade", actual)
     st.markdown(grade_scale(pred), unsafe_allow_html=True)
     st.write(f"The prediction is **{abs(pred - actual):.1f} points** away from the actual grade.")
-    if (pred >= PASS_MARK) != (actual >= PASS_MARK):
+    if (pred >= pass_mark()) != (actual >= pass_mark()):
         st.warning("The model gets pass or fail wrong for this student.")
     if row.name in test_rows:
         st.caption("The model did not see this student during training.")

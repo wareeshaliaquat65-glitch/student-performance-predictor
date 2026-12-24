@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from common import (FEATURES, MAX_GRADE, NEGATIVE, NICE_NAMES, PASS_MARK, PRIMARY,
+from common import (FEATURES, MAX_GRADE, NEGATIVE, NICE_NAMES, pass_mark, show_grade, PRIMARY,
                     STUDY_LABELS, get_model, grade_scale, show_chart)
 from support import MARGIN, is_borderline, suggestions
 
@@ -33,7 +33,13 @@ with left.container(key="card_inputs"):
         weekly = per_day * study_days
         study_time = 1 if weekly < 2 else 2 if weekly <= 5 else 3 if weekly <= 10 else 4
         st.caption(f"{weekly:g} hours a week: {STUDY_LABELS[study_time].lower()}")
-    absences = st.slider("Number of absences", 0, 100, 4)
+    if st.radio("Enter attendance as", ["Absences", "Attendance %"], horizontal=True) == "Absences":
+        absences = st.slider("Number of absences", 0, 100, 4)
+    else:
+        percent = st.number_input("Attendance percentage", 0.0, 100.0, 95.0, 1.0)
+        total_classes = st.number_input("Total number of classes held", 1, 100, 80)
+        absences = int(round((100 - percent) * total_classes / 100))
+        st.caption(f"That is about {absences} absences.")
     c1, c2 = st.columns(2)
     failures = c1.slider("Past class failures", 0, 3, 0)
     higher = c2.radio("Wants higher education", ["Yes", "No"], horizontal=True)
@@ -54,17 +60,17 @@ pred = float(np.clip(model.predict(new_student)[0], 0, MAX_GRADE))
 with right:
     with st.container(key="card_result"):
         st.subheader("Predicted final grade")
-        passed = pred >= PASS_MARK
+        passed = pred >= pass_mark()
         color = "#14927A" if passed else "#E0486B"
         st.markdown(
-            f'<div class="grade" style="color:{color}">{pred:.1f} / {MAX_GRADE}</div>'
+            f'<div class="grade" style="color:{color}">{show_grade(pred)}</div>'
             + grade_scale(pred),
             unsafe_allow_html=True,
         )
         if passed:
-            st.success(f"At or above the pass mark ({PASS_MARK}).")
+            st.success(f"At or above the pass mark ({pass_mark():g}).")
         else:
-            st.error(f"Below the pass mark ({PASS_MARK}).")
+            st.error(f"Below the pass mark ({pass_mark():g}).")
         if is_borderline(pred):
             st.warning(f"Borderline: within {MARGIN} point of the pass mark.")
         st.caption(f"On the test students the model's average error was {metrics['MAE']:.2f} points.")
@@ -89,7 +95,7 @@ with right:
 
     # ---------------------------------------------------------- Support and report
     student = new_student.iloc[0]
-    actions = suggestions(student) if pred < PASS_MARK or is_borderline(pred) else []
+    actions = suggestions(student) if pred < pass_mark() or is_borderline(pred) else []
     if actions:
         st.subheader("Suggested support")
         st.markdown("\n".join(f"- {a}" for a in actions))
@@ -108,7 +114,7 @@ with right:
     factors = "".join(f"<tr><td>{r.Factor}</td><td>{r.Impact:+.2f}</td></tr>"
                       for r in contribution.sort_values("Impact").itertuples())
     support = "".join(f"<li>{a}</li>" for a in actions)
-    status = "Pass" if pred >= PASS_MARK else "At risk"
+    status = "Pass" if pred >= pass_mark() else "At risk"
     if is_borderline(pred):
         status += " (borderline)"
     report = f"""<!doctype html><html><head><meta charset="utf-8"><title>Student report</title><style>
@@ -117,7 +123,7 @@ table {{border-collapse: collapse; margin-bottom: 16px;}}
 td {{border: 1px solid #ccc; padding: 6px 12px;}}
 </style></head><body>
 <h1>Student report{": " + html.escape(name) if name else ""}</h1>
-<h2>Predicted final grade: {pred:.1f} / {MAX_GRADE} - {status}</h2>
+<h2>Predicted final grade: {show_grade(pred)} - {status}</h2>
 <h3>Details</h3><table>{rows}</table>
 <h3>Effect of each input, in points, compared with an average student</h3><table>{factors}</table>
 {"<h3>Suggested support</h3><ul>" + support + "</ul>" if actions else ""}

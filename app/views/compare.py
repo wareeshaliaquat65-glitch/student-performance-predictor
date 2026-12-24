@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from common import (MAX_GRADE, PASS_MARK, STUDY_LABELS, get_model, grade_scale)
+from common import (MAX_GRADE, pass_mark, show_grade, STUDY_LABELS, get_model, grade_scale)
 
 model = get_model()["model"]
 
@@ -28,9 +28,9 @@ def student(column, name):
         }])
         pred = float(np.clip(model.predict(values)[0], 0, MAX_GRADE))
 
-        color = "#14927A" if pred >= PASS_MARK else "#E0486B"
-        status = "Pass" if pred >= PASS_MARK else "At risk"
-        st.markdown(f'<div class="grade" style="color:{color}">{pred:.1f} / {MAX_GRADE}</div>'
+        color = "#14927A" if pred >= pass_mark() else "#E0486B"
+        status = "Pass" if pred >= pass_mark() else "At risk"
+        st.markdown(f'<div class="grade" style="color:{color}">{show_grade(pred)}</div>'
                     + grade_scale(pred), unsafe_allow_html=True)
         st.write(f"**{status}**")
     return pred

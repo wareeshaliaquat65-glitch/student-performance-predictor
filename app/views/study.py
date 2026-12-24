@@ -117,7 +117,7 @@ asked = st.session_state.get("questions_asked", 0)
 if st.button("Get advice", type="primary", disabled=asked >= MAX_QUESTIONS):
     prompt = (
         "You are a study coach for a school student. Give short, practical advice in simple "
-        "language. Reply in the language of the question. Do not promise any grade.\n"
+        "language. Always reply in English. Do not promise any grade.\n"
         f"Subjects: {', '.join(subjects)}. Hardest: {', '.join(weak) or 'not said'}. "
         f"Days until exam: {left}. Study days: {', '.join(days)}, {hours} hour(s) a day. {grades}\n"
         f"Timetable:\n{plan.to_csv(index=False)}\n"
