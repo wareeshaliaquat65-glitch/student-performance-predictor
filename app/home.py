@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 st.set_page_config(page_title="Student Performance Predictor", layout="wide")
 
-from common import DEFAULT_PASS_PERCENT, TARGET, pass_mark, get_model, grade_scale, inject_css  # noqa: E402
+from common import TARGET, pass_mark, get_model, grade_scale, inject_css  # noqa: E402
 
 inject_css()
 
@@ -75,13 +75,5 @@ pages = [
 
 page = st.navigation(pages)
 
-# Keep the settings when the user moves between pages
-st.session_state["pass_percent"] = st.session_state.get("pass_percent", DEFAULT_PASS_PERCENT)
-st.session_state["school_scale"] = st.session_state.get("school_scale", 20)
-
-# Settings used by every page
-with st.sidebar:
-    st.number_input("Pass mark (%)", 1, 99, key="pass_percent")
-    st.number_input("Show grades out of", 10, 1000, key="school_scale")
 
 page.run()
