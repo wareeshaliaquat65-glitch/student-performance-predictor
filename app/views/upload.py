@@ -10,9 +10,105 @@ import streamlit as st
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 from common import FEATURES, MAX_GRADE, NEGATIVE, NICE_NAMES, PASS_MARK, PRIMARY, STUDY_LABELS, get_model, show_chart
-from columns import LIMITS, match_columns
 from student_view import predicted_students
 from support import MARGIN, is_borderline, suggestions
+
+# Allowed range of each input. Rows outside these ranges are skipped.
+LIMITS = {
+    "study_time": (1, 4),
+    "absences": (0, 100),
+    "failures": (0, 3),
+    "higher_education": (0, 1),
+    "grade_1": (0, 20),
+    "grade_2": (0, 20),
+}
+
+# Column names that are picked automatically (compared without spaces, _ or capitals)
+GUESSES = {
+    "study_time": ["studytime", "studyhours", "hoursstudied", "weeklystudyhours",
+                   "studyhoursperday", "dailystudyhours", "hoursperday"],
+    "absences": ["absences", "absence", "classesmissed", "daysabsent"],
+    "failures": ["failures", "pastfailures", "previousfailures"],
+    "higher_education": ["highereducation", "higher", "wantshighereducation"],
+    "grade_1": ["grade1", "g1", "firstperiodgrade", "midterm1"],
+    "grade_2": ["grade2", "g2", "secondperiodgrade", "midterm2"],
+    "final_score": ["finalscore", "g3", "finalgrade"],
+}
+
+
+def match_columns(raw, file_key):
+    """Let the user say which of their columns goes with each model input."""
+    st.subheader("Match your columns")
+    st.caption("Choose the column in your file that means the same thing as each input. "
+               "Matching names are already filled in.")
+
+    columns = list(raw.columns)
+    simple = {"".join(ch for ch in c.lower() if ch.isalnum()): c for c in columns}
+    chosen = {}
+    boxes = st.columns(3)
+    for i, name in enumerate(FEATURES + ["final_score"]):
+        guess = next((simple[g] for g in GUESSES[name] if g in simple), None)
+        label = NICE_NAMES[name] + (" (optional)" if name == "final_score" else "")
+        chosen[name] = boxes[i % 3].selectbox(
+            label, columns, index=columns.index(guess) if guess else None,
+            placeholder="Choose a column", key=f"{file_key}_{name}",
+        )
+
+    unmatched = [NICE_NAMES[f] for f in FEATURES if chosen[f] is None]
+    if unmatched:
+        st.info("Still to match: " + ", ".join(unmatched) + ". "
+                "If your file does not have this information, it cannot be used with this model.")
+        st.stop()
+
+    used = [c for c in chosen.values() if c is not None]
+    if len(used) != len(set(used)):
+        st.error("The same column is chosen twice. Each input needs its own column.")
+        st.stop()
+
+    data = raw.drop(columns=used)
+    for name, column in chosen.items():
+        if column is not None:
+            data[name] = raw[column]
+
+    # Total marks: each exam can have its own total. Everything is converted to 0-20.
+    st.markdown("**Total marks**")
+    st.caption("Check these. The app guesses from the highest mark in your file, "
+               "but only you know the real total.")
+    grade_names = [n for n in ["grade_1", "grade_2", "final_score"] if n in data.columns]
+    for box, name in zip(st.columns(len(grade_names)), grade_names):
+        marks = pd.to_numeric(data[name], errors="coerce")
+        top = marks.max()
+        guess = next((t for t in [10, 20, 25, 30, 40, 50, 100] if top <= t), MAX_GRADE)
+        total = box.number_input(f"{NICE_NAMES[name]} is out of", 1, 1000, guess,
+                                 key=f"{file_key}_{name}_total_{guess}")
+        if top > total:
+            box.error(f"Your file has a mark of {top:g}, which is above this total.")
+        data[name] = marks * MAX_GRADE / total
+
+    # Study time: the model uses four weekly bands
+    formats = ["Bands 1 to 4", "Hours per day", "Hours per week"]
+    values = pd.to_numeric(data["study_time"], errors="coerce")
+    if "day" in str(chosen["study_time"]).lower():
+        first = 1
+    elif values.max() > 4 or (values.dropna() % 1 != 0).any():
+        first = 2
+    else:
+        first = 0
+    unit = st.radio("My study time column is in", formats, index=first, horizontal=True,
+                    key=f"{file_key}_unit_{chosen['study_time']}")
+    if unit != formats[0]:
+        hours = values.where(values >= 0)
+        if unit == formats[1]:
+            days = st.slider("Study days per week", 1, 7, 6, key=f"{file_key}_days")
+            hours = hours.where(hours <= 24) * days
+        bands = np.select([hours < 2, hours <= 5, hours <= 10], [1, 2, 3], default=4)
+        data["study_time"] = pd.Series(bands, index=data.index).where(hours.notna())
+
+    answers = data["higher_education"].astype(str).str.strip().str.lower()
+    data["higher_education"] = answers.map(
+        {"yes": 1, "no": 0, "true": 1, "false": 0, "1": 1, "0": 0, "1.0": 1, "0.0": 0})
+    return data
+
 
 A = get_model()
 model = A["model"]
@@ -37,7 +133,7 @@ with st.expander("What the file should look like"):
     st.markdown(
         """
 Your columns can have any names, because you match them after uploading. The file needs study time
-(1 to 4, or hours per week), absences, past failures (0 to 3), whether the student wants higher
+(1 to 4, hours per day or hours per week), absences, past failures (0 to 3), whether the student wants higher
 education (yes or no) and two earlier grades. A final grade is optional and is used to check accuracy.
 """
     )

@@ -22,10 +22,17 @@ left, right = st.columns([1.2, 1], gap="large")
 
 with left.container(key="card_inputs"):
     st.subheader("Student details")
-    study_time = st.select_slider(
-        "Weekly study time", options=[1, 2, 3, 4], value=2,
-        format_func=lambda v: STUDY_LABELS[v],
-    )
+    if st.radio("Enter study time as", ["Per week", "Hours per day"], horizontal=True) == "Per week":
+        study_time = st.select_slider(
+            "Weekly study time", options=[1, 2, 3, 4], value=2,
+            format_func=lambda v: STUDY_LABELS[v],
+        )
+    else:
+        per_day = st.number_input("Study hours per day", 0.0, 16.0, 1.0, 0.25)
+        study_days = st.slider("Study days per week", 1, 7, 6)
+        weekly = per_day * study_days
+        study_time = 1 if weekly < 2 else 2 if weekly <= 5 else 3 if weekly <= 10 else 4
+        st.caption(f"{weekly:g} hours a week: {STUDY_LABELS[study_time].lower()}")
     absences = st.slider("Number of absences", 0, 100, 4)
     c1, c2 = st.columns(2)
     failures = c1.slider("Past class failures", 0, 3, 0)
